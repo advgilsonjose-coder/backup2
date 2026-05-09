@@ -1,0 +1,47 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function underMaxSize() {
+      return request.resource == null || request.resource.size < 15 * 1024 * 1024;
+    }
+
+    // Logos / banners públicos na página de agendamento (somente leitura anônima neste prefixo)
+    match /companies/{companyId}/assets/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && underMaxSize()
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /companies/{companyId}/employees/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && underMaxSize()
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Documentos clínicos — apenas autenticados (detalhe fino em Firestore para empresa/cliente)
+    match /documents/{companyId}/{cpfPath}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && underMaxSize();
+    }
+
+    match /users/{userId}/documents/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && underMaxSize();
+    }
+
+    match /users/{userId}/profile/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == userId && underMaxSize()
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Fallback: negar o restante
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

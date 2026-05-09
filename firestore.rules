@@ -1,0 +1,176 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Fetch user profile - Cached for 10 calls per request
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserData().role == 'MASTER_ADMIN';
+    }
+
+    function isMemberOfCompany(companyId) {
+      return isSignedIn() && (getUserData().companyId == companyId || isAdmin());
+    }
+
+    function isOwnerOfCompany(companyId) {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/companies/$(companyId)).data.ownerId == request.auth.uid || 
+        isAdmin()
+      );
+    }
+
+    // Rules for USERS
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin() || getUserData().companyId == existing().companyId);
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.companyId == getUserData().companyId ||
+        (resource.data.cpf != null && resource.data.cpf.size() > 0) // Allow searching for clients globally by CPF
+      );
+      allow create: if isSignedIn() && incoming().uid == request.auth.uid;
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'lgpdConsentAt', 'photoURL', 'updatedAt', 'companyId'])) ||
+        isAdmin()
+      );
+    }
+
+    // Rules for COMPANIES
+    match /companies/{companyId} {
+      allow get: if true; // Public access for booking
+      allow list: if isSignedIn(); 
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        isOwnerOfCompany(companyId) || 
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Rules for SERVICES, EMPLOYEES, UNITS
+    match /services/{serviceId} {
+      allow list: if true; 
+      allow get: if true;
+      allow create, update, delete: if isSignedIn() && isMemberOfCompany(incoming().companyId || existing().companyId);
+    }
+
+    match /employees/{employeeId} {
+      allow list: if true;
+      allow get: if true;
+      allow create, update, delete: if isSignedIn() && isMemberOfCompany(incoming().companyId || existing().companyId);
+    }
+
+    match /units/{unitId} {
+      allow list: if true;
+      allow get: if true;
+      allow create, update, delete: if isSignedIn() && isMemberOfCompany(incoming().companyId || existing().companyId);
+    }
+
+    // Rules for APPOINTMENTS
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn() && (
+        resource.data.companyId == getUserData().companyId || 
+        resource.data.clientId == request.auth.uid ||
+        resource.data.clientCpf == getUserData().cpf
+      );
+      allow create: if true; // Public booking allowed
+      allow update: if isSignedIn() && (
+        resource.data.companyId == getUserData().companyId || 
+        resource.data.clientId == request.auth.uid
+      );
+      allow delete: if isSignedIn() && resource.data.companyId == getUserData().companyId;
+    }
+
+    // Rules for CUSTOMERS / COMPANY_CLIENTS
+    match /company_clients/{clientId} {
+      allow read: if isSignedIn() && isMemberOfCompany(resource.data.companyId);
+      allow write: if isSignedIn() && isMemberOfCompany(incoming().companyId || existing().companyId);
+    }
+
+    match /user_documents/{docId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || existing().clientCpf == getUserData().cpf || isMemberOfCompany(existing().companyId));
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.clientCpf == getUserData().cpf || isMemberOfCompany(resource.data.companyId));
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin() || (isSignedIn() && isMemberOfCompany(existing().companyId));
+    }
+
+    match /notifications/{notifId} {
+      allow create: if true;
+      allow read: if isSignedIn() && (
+        resource.data.recipientId == request.auth.uid || 
+        resource.data.clientCpf == getUserData().cpf || 
+        isMemberOfCompany(resource.data.companyId) ||
+        isAdmin()
+      );
+      allow update: if isSignedIn() && (
+        resource.data.recipientId == request.auth.uid || 
+        resource.data.clientCpf == getUserData().cpf ||
+        isMemberOfCompany(resource.data.companyId)
+      );
+    }
+
+    match /subscriptions/{companyId} {
+      allow read: if isSignedIn() && isMemberOfCompany(companyId);
+      allow write: if false;
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isSignedIn() && resource.data.companyId == getUserData().companyId;
+      allow write: if false;
+    }
+
+    match /stripe_webhook_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    // Rules for PLANS
+    match /plans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // niche_templates
+    match /niche_templates/{templateId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // audit_logs
+    match /audit_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+    
+    // settings
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

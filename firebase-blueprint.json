@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and roles",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "COMPANY", "CUSTOMER"] },
+        "companyId": { "type": "string" },
+        "phone": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lgpdConsentAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Business information",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "TRIAL", "BLOCKED"] },
+        "planId": { "type": "string" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "isHealthSector": { "type": "boolean" },
+        "availableInsurances": { "type": "array", "items": { "type": "string" } },
+        "bookingLink": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "ownerId"]
+    },
+    "Plan": {
+      "title": "Subscription Plan",
+      "description": "Details of the plans",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "maxEmployees": { "type": "number" },
+        "maxAppointments": { "type": "number" },
+        "features": { "type": "array", "items": { "type": "string" } },
+        "active": { "type": "boolean" }
+      },
+      "required": ["name", "price"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Booking records",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "unitId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "date": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "clientPhone": { "type": "string" },
+        "status": { "type": "string" },
+        "checkedIn": { "type": "boolean" },
+        "protocol": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "date", "clientEmail"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Services offered by a company",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "duration": { "type": "number" },
+        "price": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["companyId", "name"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Staff members",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["companyId", "name"]
+    },
+    "Unit": {
+      "title": "Business Unit",
+      "description": "Physical locations",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["companyId", "name"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer list for each company",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "totalAppointments": { "type": "number" },
+        "lastAppointment": { "type": "string" }
+      },
+      "required": ["companyId", "name", "email"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Company subscription details",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "stripeSubscriptionId": { "type": "string" },
+        "stripeCustomerId": { "type": "string" },
+        "status": { "type": "string" },
+        "currentPeriodEnd": { "type": "string", "format": "date-time" },
+        "cancelAtPeriodEnd": { "type": "boolean" },
+        "planId": { "type": "string" }
+      },
+      "required": ["companyId", "stripeSubscriptionId"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Billing records",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "stripeInvoiceId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "status": { "type": "string" },
+        "invoiceUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "stripeInvoiceId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "Global user profiles" },
+    "/companies/{companyId}": { "schema": "Company", "description": "Business entities" },
+    "/plans/{planId}": { "schema": "Plan", "description": "System plans" },
+    "/appointments/{appointmentId}": { "schema": "Appointment", "description": "Global appointment records" },
+    "/services/{serviceId}": { "schema": "Service", "description": "Available services" },
+    "/employees/{employeeId}": { "schema": "Employee", "description": "Available employees" },
+    "/units/{unitId}": { "schema": "Unit", "description": "Business units" },
+    "/customers/{customerId}": { "schema": "Customer", "description": "Customer bank for CRM" },
+    "/subscriptions/{subId}": { "schema": "Subscription", "description": "Active subscriptions" },
+    "/invoices/{invoiceId}": { "schema": "Invoice", "description": "Billing history" },
+    "/niche_templates/{templateId}": { "schema": "object", "description": "Niche presets" },
+    "/audit_logs/{logId}": { "schema": "object", "description": "System audit logs" }
+  }
+}
